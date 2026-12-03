@@ -22,6 +22,18 @@ A C++ implementation of `socket.io`'s client functionality with the following st
 | Wire protocol | **JSON or MessagePack**, selectable per-client                                                                                     |
 | Build         | **modern CMake**, `FetchContent` for nlohmann-json and Boost, full `install(EXPORT ...)` so `find_package(sioxx)` works downstream |
 
+## Adoption
+
+[Euro-Office/core](https://github.com/Euro-Office/core) integrated sioxx
+into its native networking component, replacing socket.io-client-cpp
+and its websocketpp/RapidJSON dependencies.
+
+The migration reuses Euro-Office's existing Boost dependency and includes
+build integration and unit/smoke tests.
+
+See [Euro-Office/core PR #420](https://github.com/Euro-Office/core/pull/420),
+merged on November 25, 2026.
+
 ## Table of contents
 
 - [Quick start](#quick-start)
