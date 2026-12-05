@@ -3,11 +3,11 @@ sioxx
 
 .. default-domain:: cpp
 
-A modern Socket.IO client for C++
----------------------------------
+Socket.IO for C++
+-----------------
 
-``sioxx`` is a C++ Socket.IO client built on Boost.Asio, Boost.Beast and
-nlohmann/json. It speaks Engine.IO v4 and gives C++ applications the familiar
+``sioxx`` is a C++ Socket.IO client and server built on Boost.Asio, Boost.Beast
+and nlohmann/json. It speaks Engine.IO v4 and gives applications the familiar
 Socket.IO model: connect a client, open namespace sockets, listen for events,
 emit values, and handle acknowledgements.
 
@@ -47,6 +47,8 @@ Features
   nested binary payload support.
 * Custom parser strategies for other wire formats.
 * Event listeners, event emission, acknowledgements, and lifecycle callbacks.
+* Native server for direct WebSocket and HTTP long-polling with static
+  namespaces, JSON or MessagePack, and acknowledgements in both directions.
 * Per-emission acknowledgement deadlines and optional retries.
 * Namespace authentication, custom Engine.IO paths, and handshake query
   parameters.
@@ -95,10 +97,8 @@ events and acknowledgements back to the application.
 Roadmap
 -------
 
-``sioxx`` currently focuses on the core Socket.IO client functionality. The
-following roadmap outlines possible extensions inspired by features available
-in the JavaScript implementation. It is indicative rather than a commitment to
-specific releases or delivery dates.
+The roadmap outlines possible extensions inspired by features available in
+the JavaScript implementation.
 
 Post-1.0 protocol and transport work
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -129,21 +129,14 @@ Client API
 Socket.IO server
 ~~~~~~~~~~~~~~~~
 
-A native C++ Socket.IO server is a longer-term objective. Its development could
-progress incrementally:
+The native server targets single-process applications. Future extensions
+include the following features.
 
-* Engine.IO v4 server support over WebSocket and HTTP long-polling.
-* Socket.IO packet handling with JSON and MessagePack parsers.
-* Events, acknowledgements and namespaces.
 * Rooms and broadcasting, including exclusion and targeting operators.
 * Connection and packet middleware for authentication, authorization, logging
   and rate limiting.
 * Connection-state recovery and missed-packet delivery.
 * A pluggable adapter interface for multi-process or distributed deployments.
-
-The first server version would target single-process applications. Compatibility
-with the JavaScript server's distributed adapters and administration tooling
-would be considered separately once the core protocol and API are stable.
 
 Where to go next
 ----------------

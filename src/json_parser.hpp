@@ -20,8 +20,17 @@ namespace sioxx
 class json_parser final : public parser_base
 {
  public:
+  enum class decode_result
+  {
+    complete,
+    incomplete,
+    invalid
+  };
+
   void encode(const packet& packet, const frame_writer& write) const override;
   bool decode(const std::string& payload, bool is_binary, packet& out) override;
+  decode_result decode_packet(const std::string& payload, bool is_binary,
+                              packet& out, bool strict);
   std::string name() const override { return "json"; }
 
  private:

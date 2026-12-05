@@ -20,21 +20,6 @@ namespace sioxx
 {
 
 /**
- * @enum parser_kind
- * @brief Select the wire‑protocol parser used for Socket.IO packets.
- *
- * - **json** – classic text‑based protocol compatible with the reference
- *   `socket.io-parser`.
- * - **msgpack** – binary MessagePack protocol. Select it when the server uses
- *   a compatible MessagePack parser.
- */
-enum class parser_kind
-{
-  json,    ///< Text protocol (default)
-  msgpack  ///< Binary MessagePack protocol
-};
-
-/**
  * @struct proxy_options
  * @brief Configuration for an HTTP proxy used by a sioxx client.
  *

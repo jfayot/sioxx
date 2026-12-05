@@ -6,9 +6,9 @@ sioxx API Reference
 
 .. default-domain:: cpp
 
-The API is centered on :cpp:class:`sioxx::client`, which owns the Engine.IO
-connection, and :cpp:class:`sioxx::socket`, which represents one Socket.IO
-namespace.
+Use :cpp:class:`sioxx::client` to connect to a Socket.IO service and
+:cpp:class:`sioxx::server` to host one. Each client or server socket
+represents one Socket.IO namespace connection.
 
 The v1.x source compatibility promise covers the documented client, socket,
 options, callbacks, message types and helpers, and the parser extension API
@@ -83,6 +83,50 @@ Emitting after explicit shutdown throws ``std::logic_error`` until
    :project: sioxx
    :members:
    :protected-members:
+
+Server
+------
+
+A :cpp:class:`sioxx::server` listens for Engine.IO v4 over HTTP long-polling
+and direct WebSocket at ``/socket.io/``. Register static namespaces before
+calling ``listen()``. The root namespace is always available. A connection
+handler gets a :cpp:class:`sioxx::server_socket` for each client that joins
+its namespace. Disconnecting that handle leaves the client's other
+namespaces connected.
+
+Both peers select the same wire format. JSON is the default. Set
+``server_options::parser`` to ``parser_kind::msgpack`` for a MessagePack
+listener. Polling remains available in either mode. A polling connection
+stays on polling for its lifetime.
+
+Callbacks run on the server's Asio strand. Set peer listeners in these
+callbacks. Application threads can retain handles, emit events, send ACK
+replies, and request disconnect or shutdown. A retained handle remains safe
+to inspect after disconnection. Emitting through it returns false.
+
+An accepted timed emit completes on the strand. A disconnect, including
+server shutdown, completes outstanding callbacks with ``disconnected``.
+The deadline starts at the call. If an event was already sent, expiration
+does not recall it. A callback that throws during connection or event
+handling closes that Engine.IO session. Exceptions in disconnect and
+acknowledgement completion callbacks are discarded.
+
+Use ``close()`` from callbacks. ``sync_close()`` joins a library-owned worker
+when called outside callbacks. With a caller-owned context, keep that
+context and captured callback state alive while the application runs out the
+server's pending shutdown work.
+
+.. doxygenstruct:: sioxx::server_options
+   :project: sioxx
+   :members:
+
+.. doxygenclass:: sioxx::server
+   :project: sioxx
+   :members:
+
+.. doxygenclass:: sioxx::server_socket
+   :project: sioxx
+   :members:
 
 Messages
 --------

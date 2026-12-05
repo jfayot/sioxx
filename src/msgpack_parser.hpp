@@ -18,6 +18,7 @@ class msgpack_parser final : public parser_base
  public:
   void encode(const packet& packet, const frame_writer& write) const override;
   bool decode(const std::string& payload, bool is_binary, packet& out) override;
+  bool decode_server(const std::string& payload, bool is_binary, packet& out);
   std::string name() const override { return "msgpack"; }
 };
 

@@ -1,8 +1,9 @@
 Resource limits
 ===============
 
-The built-in transports and decoders bound individual incoming messages.
-These limits apply to both library-owned I/O and a caller-owned Asio context.
+The client transports and decoders bound individual incoming messages. These
+limits apply to both library-owned I/O and a caller-owned Asio context. The
+server budgets are listed in :ref:`server-limits`.
 
 .. list-table:: Incoming limits
    :header-rows: 1
@@ -90,3 +91,25 @@ recovery, and fragmented oversized WS/WSS messages. The sanitizer CI jobs fuzz
 JSON, MessagePack, Engine.IO, URLs, and polling payloads. These checks cover
 individual inputs; they do not establish a global memory or CPU bound under
 sustained traffic.
+
+.. _server-limits:
+
+Server limits
+-------------
+
+The native server accepts up to 192 TCP connections and 64 Engine.IO sessions
+per listener. Each HTTP request has an 8 KiB header budget. The server allows
+1,000,000 bytes per WebSocket message or HTTP polling body, including base64
+and packet separators in polling. JSON uses the same depth and attachment
+limits described above. MessagePack uses the same depth limit and carries
+each packet in one binary frame before transport encoding.
+
+Each session can queue up to 512 outgoing frames with a 4,000,000-byte
+budget, including one byte per queued frame. It can also track up to 128
+pending server ACKs. Exceeding a session's queue or ACK budget closes that
+session and completes pending ACK callbacks with ``disconnected``.
+
+HTTP header reads, body reads, and response writes each have a ten-second
+deadline. A held polling GET can wait for the next packet, including a ping.
+The server sends a ping after 25 seconds and allows 20 seconds for a pong.
+A new Engine.IO session has 45 seconds to join its first namespace.

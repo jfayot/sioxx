@@ -5,6 +5,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Native C++ Socket.IO server with Engine.IO v4 polling and direct WebSocket,
+  JSON and MessagePack listeners, static namespaces, and timed
+  acknowledgements in both directions.
+
 ## [1.0.0] - 2026-11-28
 
 sioxx 1.0.0 is the first stable release. The documented public API, including

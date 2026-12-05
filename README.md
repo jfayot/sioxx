@@ -1,4 +1,4 @@
-<h1><img src="docs/_static/sioxx-logo.svg" alt="sioxx logo" height="80" align="center"> sioxx: modern Socket.IO client for C++</h1>
+<h1><img src="docs/_static/sioxx-logo.svg" alt="sioxx logo" height="80" align="center"> sioxx: Socket.IO for C++</h1>
 
 ![GitHub Release](https://img.shields.io/github/v/release/jfayot/sioxx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/jfayot/sioxx/blob/main/LICENSE)
@@ -13,13 +13,13 @@
 ![Packaging](https://github.com/jfayot/sioxx/actions/workflows/packaging.yml/badge.svg)
 ![Documentation](https://github.com/jfayot/sioxx/actions/workflows/docs.yml/badge.svg)
 
-A C++ implementation of `socket.io`'s client functionality with the following stack:
+A C++17 Socket.IO client and server built on these libraries.
 
 |               |                                                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | JSON          | **nlohmann-json**                                                                                                                  |
 | WebSocket     | **Boost.Asio** + **Boost.Beast**                                                                                                   |
-| Wire protocol | **JSON or MessagePack**, selectable per-client                                                                                     |
+| Wire protocol | **JSON or MessagePack**, selectable per client or server listener                                                                  |
 | Build         | **modern CMake**, `FetchContent` for nlohmann-json and Boost, full `install(EXPORT ...)` so `find_package(sioxx)` works downstream |
 
 ## Adoption
@@ -38,6 +38,7 @@ merged on November 25, 2026.
 
 - [Quick start](#quick-start)
 - [API example](#api-example)
+- [Native server](#native-server)
 - [Installation and configuration](#installation-and-configuration)
   - [FetchContent](#fetchcontent)
   - [Conan](#conan)
@@ -123,6 +124,44 @@ Obtain namespace sockets with `client.socket()`. The client constructs the
 socket, manages its connection state, and delivers events and acknowledgements
 from the server to registered callbacks. See [more examples](docs/examples.rst)
 for configuration, reconnection, and acknowledgement deadlines.
+
+## Native server
+
+```cpp
+#include <sioxx/server.hpp>
+
+sioxx::server server;
+server.on_connection("/", [](auto peer) {
+    peer->on("echo", [](sioxx::message args, auto reply) {
+        if (reply) reply(std::move(args));
+    });
+});
+const auto port = server.listen("127.0.0.1", 3000);
+// Keep the server alive while accepting connections.
+// Call server.sync_close() during application shutdown.
+```
+
+The [basic server example](examples/basic_server/main.cpp) listens on
+`127.0.0.1:3000`. Run `./build/sioxx_basic_server` for JSON or
+`./build/sioxx_basic_server msgpack` for MessagePack.
+
+JavaScript clients can connect to a JSON listener with
+`io("http://127.0.0.1:3000")` and receive a reply with
+`socket.timeout(3000).emitWithAck("echo", "hello")`. For a MessagePack
+listener, set `server_options::parser` to `parser_kind::msgpack` and set the
+JavaScript client's `parser` option to `socket.io-msgpack-parser`. In C++,
+set `client_options::parser` to the matching value. To offer both formats,
+bind a separate listener for each.
+
+Default JavaScript transport settings use long-polling on this server.
+Clients can also start directly on WebSocket. Each connection can join the
+root and registered named namespaces. Browser requests must use the same
+origin. To serve over TLS, terminate it at a reverse proxy and preserve the
+public Host header when proxying polling and WebSocket requests.
+
+See [server API](docs/api.rst#server) for threading and shutdown and
+[server resource limits](docs/resource_limits.rst#server-limits) for caps
+and deadlines.
 
 ## Installation and configuration
 
@@ -270,7 +309,8 @@ only when you trust the proxy and the network path to it.
 
 Both parsers implement the same `sioxx::parser_base` interface
 (`json_parser` / `msgpack_parser`) and are picked with
-`client_options::parser`. This must match whatever parser the server side is
+`client_options::parser` or `server_options::parser`. The client must match
+whatever parser the server side is
 configured with (e.g. Node's `socket.io` default vs.
 `socket.io-msgpack-parser`) — sioxx does not negotiate it automatically,
 exactly like the JS clients don't either.

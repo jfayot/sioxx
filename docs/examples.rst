@@ -9,6 +9,18 @@ Place the C++ statements below inside an application function and any
 <https://github.com/jfayot/sioxx/blob/main/examples/basic_client/main.cpp>`_ in the
 project repository.
 
+Run a native echo server
+------------------------
+
+Build with ``SIOXX_BUILD_EXAMPLES=ON`` and run ``./build/sioxx_basic_server``
+to listen on loopback port 3000. Pass ``msgpack`` to use MessagePack instead
+of JSON, and configure the client to use the same format.
+
+The `complete example
+<https://github.com/jfayot/sioxx/blob/main/examples/basic_server/main.cpp>`_
+registers an ``echo`` event on the root namespace and acknowledges it with its
+original arguments.
+
 Connect and receive events
 --------------------------
 

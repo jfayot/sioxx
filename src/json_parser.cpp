@@ -187,6 +187,13 @@ void json_parser::encode(const packet& packet, const frame_writer& write) const
 bool json_parser::decode(const std::string& payload, bool is_binary,
                          packet& out)
 {
+  return decode_packet(payload, is_binary, out, false) ==
+         decode_result::complete;
+}
+
+json_parser::decode_result json_parser::decode_packet(
+  const std::string& payload, bool is_binary, packet& out, bool strict)
+{
   if (pending_binary_packet_)
   {
     if (is_binary)
@@ -195,29 +202,31 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
       if (payload.size() > pending.remaining_bytes)
       {
         pending_binary_packet_.reset();
-        return false;
+        return decode_result::invalid;
       }
       pending.attachments.push_back(payload);
       pending.remaining_bytes -= payload.size();
       if (pending.attachments.size() <
           static_cast<size_t>(pending.header.attachments))
-        return false;
+        return decode_result::incomplete;
 
       reconstruct_binary(pending.header.data, pending.attachments);
       out = std::move(pending.header);
       pending_binary_packet_.reset();
-      return true;
+      return decode_result::complete;
     }
 
     pending_binary_packet_.reset();
+    if (strict) return decode_result::invalid;
   }
 
-  if (is_binary || payload.empty()) return false;
+  if (is_binary || payload.empty()) return decode_result::invalid;
 
   size_t i = 0;
-  if (!std::isdigit(static_cast<unsigned char>(payload[i]))) return false;
+  if (!std::isdigit(static_cast<unsigned char>(payload[i])))
+    return decode_result::invalid;
   int type = payload[i] - '0';
-  if (type < 0 || type > 6) return false;
+  if (type < 0 || type > 6) return decode_result::invalid;
   packet decoded;
   decoded.type = static_cast<packet_type>(type);
   ++i;
@@ -227,13 +236,13 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
                                decoded.type == packet_type::binary_ack;
   if (has_attachments)
   {
-    if (payload.size() > max_binary_packet_size) return false;
+    if (payload.size() > max_binary_packet_size) return decode_result::invalid;
     size_t dash = payload.find('-', i);
-    if (dash == std::string::npos) return false;
+    if (dash == std::string::npos) return decode_result::invalid;
     if (!parse_nonnegative_int(payload, i, dash, decoded.attachments) ||
         decoded.attachments == 0 ||
         decoded.attachments > max_binary_attachments)
-      return false;
+      return decode_result::invalid;
     i = dash + 1;
   }
 
@@ -262,7 +271,8 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
     ++i;
   if (i > id_start)
   {
-    if (!parse_nonnegative_int(payload, id_start, i, decoded.id)) return false;
+    if (!parse_nonnegative_int(payload, id_start, i, decoded.id))
+      return decode_result::invalid;
   }
   else
   {
@@ -273,20 +283,20 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
   {
     decoded.data =
       detail::parse_bounded_json(std::string_view(payload).substr(i));
-    if (decoded.data.is_discarded()) return false;
+    if (decoded.data.is_discarded()) return decode_result::invalid;
   }
 
   if (has_attachments)
   {
     if (!has_valid_placeholders(decoded.data, decoded.attachments))
-      return false;
+      return decode_result::invalid;
     pending_binary_packet_ = binary_assembly{
       std::move(decoded), {}, max_binary_packet_size - payload.size()};
-    return false;
+    return decode_result::incomplete;
   }
 
   out = std::move(decoded);
-  return true;
+  return decode_result::complete;
 }
 
 }  // namespace sioxx

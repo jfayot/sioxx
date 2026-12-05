@@ -26,6 +26,7 @@ add_executable(
   test_http_polling_transport.cpp
   test_websocket_transport.cpp
   test_reconnection.cpp
+  test_server.cpp
 )
 
 target_link_libraries(

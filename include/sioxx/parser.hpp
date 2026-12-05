@@ -6,8 +6,8 @@
  * - `json_parser`  – implements the official text protocol.
  * - `msgpack_parser` – implements the binary MessagePack protocol.
  *
- * The parser is selected via `client_options::parser` or a custom
- * `parser_factory`.
+ * Select a built-in parser with `client_options::parser` or
+ * `server_options::parser`. Clients can also supply a `parser_factory`.
  */
 
 #ifndef SIOXX_PARSER_HPP
@@ -20,6 +20,14 @@
 
 namespace sioxx
 {
+
+/** @brief Select the Socket.IO wire format. Both peers must use the same
+ * format. */
+enum class parser_kind
+{
+  json,    ///< Default Socket.IO protocol with binary attachments.
+  msgpack  ///< Binary protocol compatible with socket.io-msgpack-parser.
+};
 
 /** @brief Writes an encoded Socket.IO payload to Engine.IO.
  *

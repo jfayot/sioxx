@@ -101,5 +101,5 @@ items listed here should either be completed or explicitly resolved before the
 - Upgrade established HTTP long-polling connections to WebSocket.
 - Explicit transport selection and ordering.
 - WebTransport support, pending demand and suitable C++ library support.
-- A native C++ Socket.IO server and its rooms, adapters, middleware, and
-  distributed deployment features.
+- Rooms, adapters, middleware, and distributed deployment for the native
+  Socket.IO server.

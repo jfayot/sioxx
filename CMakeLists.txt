@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 project(
   sioxx
   VERSION 1.0.0
-  DESCRIPTION "A modern C++17 Socket.IO client built on Boost.Beast and nlohmann-json"
+  DESCRIPTION "C++17 Socket.IO client and server built on Boost.Beast and nlohmann-json"
   LANGUAGES CXX
 )
 
@@ -67,6 +67,7 @@ add_library(
   src/reconnection.cpp
   src/socket.cpp
   src/client.cpp
+  src/server.cpp
 )
 add_library(sioxx::sioxx ALIAS sioxx)
 
@@ -134,6 +135,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(SIOXX_BUILD_EXAMPLES)
   add_subdirectory(examples/basic_client)
+  add_subdirectory(examples/basic_server)
 
   find_package(Qt6 QUIET COMPONENTS Widgets)
   if(NOT TARGET Qt6::Widgets)

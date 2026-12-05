@@ -16,7 +16,7 @@ class SioxxConan(ConanFile):
     license = "MIT"
     url = "https://github.com/jfayot/sioxx"
     homepage = "https://github.com/jfayot/sioxx"
-    description = "A modern C++17 Socket.IO client built on Boost.Beast"
+    description = "C++17 Socket.IO client and server built on Boost.Beast"
     topics = ("socket.io", "websocket", "boost-beast", "networking")
 
     settings = "os", "compiler", "build_type", "arch"

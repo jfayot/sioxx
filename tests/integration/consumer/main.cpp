@@ -53,6 +53,12 @@ int main()
   sioxx::client caller_owned_client(context, options);
   caller_owned_client.sync_close();
 
+  sioxx::server_options server_options;
+  server_options.parser = sioxx::parser_kind::msgpack;
+  sioxx::server server(server_options);
+  server.on_connection("/installed", {});
+  server.sync_close();
+
   const bool valid =
     socket->nsp() == "/installed" && event.data.size() == 2 && parser_created;
   return valid ? 0 : 1;
