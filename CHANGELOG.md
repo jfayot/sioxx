@@ -5,6 +5,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Configure incoming transport and built-in decoder limits per client through
+  `client_options::limits`. Existing defaults still apply.
+
 ## [1.0.0] - 2026-11-28
 
 sioxx 1.0.0 is the first stable release. The documented public API, including

@@ -44,6 +44,7 @@ int main()
   options.reconnect_delay = std::chrono::milliseconds(100);
   options.reconnect_delay_max = std::chrono::seconds(1);
   options.reconnect_randomization_factor = 0.25;
+  options.limits.max_decode_depth = 64;
   options.parser_factory = [&parser_created]
   {
     parser_created = true;

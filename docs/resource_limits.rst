@@ -3,32 +3,51 @@ Resource limits
 
 The built-in transports and decoders bound individual incoming messages.
 These limits apply to both library-owned I/O and a caller-owned Asio context.
+Set :cpp:member:`sioxx::client_options::limits` before constructing a client.
+Each client keeps its own copy and uses it across reconnects and transport
+fallback. All limits must be positive, and the decode depth must be between
+1 and 512 inclusive. Invalid limits throw ``std::invalid_argument`` during
+construction, before the custom parser factory is called.
 
-.. list-table:: Incoming limits
+.. code-block:: cpp
+
+   sioxx::client_options options;
+   options.limits.max_websocket_message_bytes = 32 * 1024 * 1024;
+   options.limits.max_decode_depth = 64;
+   sioxx::client client(options);
+
+.. list-table:: Default incoming limits
    :header-rows: 1
-   :widths: 35 25 40
+   :widths: 25 26 15 34
 
    * - Input
-     - Limit
+     - ``resource_limits`` member
+     - Default
      - On exceeding the limit
    * - WS or WSS message, including all fragments
+     - ``max_websocket_message_bytes``
      - 16 MiB
      - The WebSocket connection closes.
    * - HTTP or HTTPS polling response body
+     - ``max_polling_response_body_bytes``
      - 8 MiB, including all chunks
      - The transport reports an error and closes.
-   * - Polling HTTP response headers and trailers
-     - Beast's default 8 KiB header budget
+   * - Polling and proxy CONNECT response headers
+     - ``max_http_response_header_bytes``
+     - 8 KiB
      - The transport reports an error and closes.
    * - Polling network read buffer, including incomplete chunk metadata
+     - ``max_polling_read_buffer_bytes``
      - 64 KiB
      - The transport reports an error and closes.
    * - JSON binary event or acknowledgement
-     - 64 attachments; 8 MiB for the Socket.IO header and attachments combined
+     - ``max_binary_attachments`` and ``max_binary_packet_bytes``
+     - 64 attachments and 8 MiB combined
      - The decoder discards the pending packet and resumes at the next text
        packet.
    * - JSON or MessagePack arrays and objects
-     - 128 nested containers, counting the outermost container as level one
+     - ``max_decode_depth``
+     - 128 nested containers
      - The Socket.IO decoder discards the packet; an over-limit Engine.IO
        handshake is rejected.
 
@@ -46,18 +65,22 @@ JSON binary assembly retains at most one pending packet. Attachment indices
 must be unique and cover exactly the advertised count, so reconstruction
 cannot expand one attachment into many copies. A new text packet replaces an
 incomplete assembly, and an oversized attachment releases it.
+The byte budget includes the Socket.IO header and all binary attachments.
+The depth limit counts the outermost array or object as level one.
 
 Polling delivers one packet at a time from its bounded response body. Packet
 splitting and base64 decoding scan the available input; base64 output is no
 larger than its encoded input. The HTTP body budget applies to declared
 lengths, cumulative chunked bodies, and bodies delimited by connection close.
-The header and read-buffer budgets also reject oversized framing metadata.
-Proxy CONNECT responses skip their bodies and use Beast's header limit.
+The Beast header budget and polling read buffer also limit framing metadata.
+Proxy CONNECT responses skip their bodies and use the configured header
+budget. CONNECT responses for HTTPS polling also use the polling read-buffer
+limit. Beast handles the WebSocket Upgrade response with its own limits.
 
 URL parsing and query construction operate on application-provided strings.
 Applications accepting URLs or options from another trust boundary must bound
 those values before connecting. Custom parsers must enforce their own decoding
-and assembly limits; the transport limits still apply.
+and assembly limits. The transport and Engine.IO handshake limits still apply.
 
 Operational boundaries
 ----------------------

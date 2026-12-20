@@ -88,6 +88,35 @@ TEST(CustomParser, NullFactoryResultIsRejected)
   EXPECT_THROW(client instance(options), std::invalid_argument);
 }
 
+TEST(Client, RejectsInvalidLimitsBeforeCallingParserFactory)
+{
+  int calls = 0;
+  client_options options;
+  options.parser_factory = [&]
+  {
+    ++calls;
+    return std::make_unique<custom_parser>();
+  };
+  boost::asio::io_context io_context;
+  for (const resource_limits& limits : {
+         resource_limits{0},
+         resource_limits{1, 0},
+         resource_limits{1, 1, 0},
+         resource_limits{1, 1, 1, 0},
+         resource_limits{1, 1, 1, 1, 0},
+         resource_limits{1, 1, 1, 1, 1, 0},
+         resource_limits{1, 1, 1, 1, 1, -1},
+         resource_limits{1, 1, 1, 1, 1, 1, 0},
+         resource_limits{1, 1, 1, 1, 1, 1, 513},
+       })
+  {
+    options.limits = limits;
+    EXPECT_THROW(client instance(options), std::invalid_argument);
+    EXPECT_THROW(client instance(io_context, options), std::invalid_argument);
+  }
+  EXPECT_EQ(calls, 0);
+}
+
 TEST(CustomParser, FactoryIsUsedWithMovedOptions)
 {
   int calls = 0;

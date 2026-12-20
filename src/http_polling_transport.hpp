@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "proxy.hpp"
+#include "sioxx/client_options.hpp"
 #include "sioxx/message.hpp"
 #include "transport.hpp"
 #include "url_parse.hpp"
@@ -26,8 +27,9 @@ class http_polling_transport final
       public std::enable_shared_from_this<http_polling_transport>
 {
  public:
-  http_polling_transport();
-  explicit http_polling_transport(boost::asio::io_context& io_context);
+  explicit http_polling_transport(const resource_limits& limits = {});
+  explicit http_polling_transport(boost::asio::io_context& io_context,
+                                  const resource_limits& limits = {});
   ~http_polling_transport() override;
 
   void connect(const std::string& url) override;
@@ -70,6 +72,7 @@ class http_polling_transport final
   void join_thread(std::thread& thread);
   void join_threads();
 
+  const resource_limits limits_;
   url_parts url_;
   std::string sid_;
   std::vector<std::pair<std::string, std::string>> extra_headers_;

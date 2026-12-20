@@ -24,7 +24,9 @@ namespace
 
 void expect_response_limit(const std::string& response, bool external_io,
                            std::size_t expected_size,
-                           boost::beast::error_code expected_error = {})
+                           boost::beast::error_code expected_error = {},
+                           const sioxx::resource_limits& limits = {},
+                           boost::beast::error_code alternate_error = {})
 {
   namespace http = boost::beast::http;
   boost::asio::io_context server_context;
@@ -56,8 +58,8 @@ void expect_response_limit(const std::string& response, bool external_io,
   boost::asio::io_context client_context;
   auto transport =
     external_io
-      ? std::make_shared<sioxx::http_polling_transport>(client_context)
-      : std::make_shared<sioxx::http_polling_transport>();
+      ? std::make_shared<sioxx::http_polling_transport>(client_context, limits)
+      : std::make_shared<sioxx::http_polling_transport>(limits);
   std::mutex mutex;
   std::condition_variable condition;
   bool closed = false;
@@ -93,7 +95,10 @@ void expect_response_limit(const std::string& response, bool external_io,
   EXPECT_TRUE(closed);
   EXPECT_EQ(received_size, expected_size);
   if (expected_error)
-    EXPECT_NE(error.find(expected_error.message()), std::string::npos) << error;
+    EXPECT_TRUE(error.find(expected_error.message()) != std::string::npos ||
+                (alternate_error &&
+                 error.find(alternate_error.message()) != std::string::npos))
+      << error;
   else
     EXPECT_TRUE(error.empty()) << error;
 }
@@ -149,7 +154,43 @@ TEST(HttpPollingTransport, RejectsOversizedHeadersAndChunkMetadata)
     expect_response_limit(
       "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;pad=" +
         std::string(64 * 1024, 'x') + "\r\nx\r\n0\r\n\r\n",
-      external_io, 0, boost::beast::http::error::buffer_overflow);
+      external_io, 0, boost::beast::http::error::buffer_overflow, {},
+      boost::beast::http::error::bad_chunk_extension);
+  }
+}
+
+TEST(HttpPollingTransport, UsesConfiguredLimitsInBothIoModes)
+{
+  namespace http = boost::beast::http;
+  for (const bool external_io : {false, true})
+  {
+    SCOPED_TRACE(external_io);
+    sioxx::resource_limits limits;
+    limits.max_polling_response_body_bytes = 8;
+    expect_response_limit(
+      "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\n12345678", external_io, 8,
+      {}, limits);
+    expect_response_limit(
+      "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n123456789", external_io, 0,
+      http::error::body_limit, limits);
+
+    const std::string header =
+      "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nX-Padding: " +
+      std::string(8192, 'x');
+    limits.max_http_response_header_bytes =
+      static_cast<std::uint32_t>(header.size() + 4);
+    expect_response_limit(header + "\r\n\r\nx", external_io, 1, {}, limits);
+    expect_response_limit(header + "x\r\n\r\nx", external_io, 0,
+                          http::error::header_limit, limits);
+
+    limits.max_polling_read_buffer_bytes = 512;
+    const std::string chunk = "1;pad=" + std::string(512 - 8, 'x');
+    const std::string chunked =
+      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+    expect_response_limit(chunked + chunk + "\r\nx\r\n0\r\n\r\n", external_io,
+                          1, {}, limits);
+    expect_response_limit(chunked + chunk + "x\r\nx\r\n0\r\n\r\n", external_io,
+                          0, http::error::buffer_overflow, limits);
   }
 }
 

@@ -28,3 +28,10 @@ Then run the client:
 
 The client and server also have matching `msgpack`, `cbor`, and `polling`
 modes. See the [server guide](server/README.md) for the complete commands.
+
+To accept WebSocket messages up to 32 MiB, add the following before
+constructing the client with `opts` in `main.cpp`.
+
+```cpp
+opts.limits.max_websocket_message_bytes = 32 * 1024 * 1024;
+```

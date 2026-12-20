@@ -143,6 +143,9 @@ TEST(MsgpackParser, EnforcesNestingLimitAndDecodesNextPacket)
     packet decoded;
     EXPECT_TRUE(parser.decode(encode(limit), true, decoded));
     EXPECT_FALSE(parser.decode(encode(limit + 1), true, decoded));
+    msgpack_parser raised(limit + 1);
+    EXPECT_TRUE(raised.decode(encode(limit + 1), true, decoded));
+    EXPECT_FALSE(raised.decode(encode(limit + 2), true, decoded));
     ASSERT_TRUE(parser.decode(encode(2), true, decoded));
     EXPECT_EQ(decoded.type, packet_type::event);
     EXPECT_EQ(decoded.data, use_objects ? json::object({{"child", "leaf"}})

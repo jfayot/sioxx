@@ -55,12 +55,16 @@ class client
   /**
    * @brief Construct a client by copying configuration.
    * @param options Client options to copy.
+   * @throws std::invalid_argument if resource limits are invalid or the
+   *         custom parser factory returns null.
    */
   explicit client(const client_options& options);
 
   /**
    * @brief Construct a client by moving configuration.
    * @param options Client options to move from.
+   * @throws std::invalid_argument if resource limits are invalid or the
+   *         custom parser factory returns null.
    */
   explicit client(client_options&& options);
 
@@ -77,6 +81,8 @@ class client
    * @brief Construct a configured client using a caller-owned I/O context.
    * @param io_context Context used for all transport networking and callbacks.
    * @param options Client options to copy.
+   * @throws std::invalid_argument if resource limits are invalid or the
+   *         custom parser factory returns null.
    */
   client(boost::asio::io_context& io_context, const client_options& options);
 
@@ -84,6 +90,8 @@ class client
    * @brief Construct a configured client using a caller-owned I/O context.
    * @param io_context Context used for all transport networking and callbacks.
    * @param options Client options to move from.
+   * @throws std::invalid_argument if resource limits are invalid or the
+   *         custom parser factory returns null.
    */
   client(boost::asio::io_context& io_context, client_options&& options);
 

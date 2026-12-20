@@ -199,6 +199,8 @@ TEST(EngineioHandshake, EnforcesJsonNestingLimit)
   ASSERT_TRUE(handshake);
   EXPECT_EQ(handshake->sid, "test-sid");
   EXPECT_FALSE(detail::parse_engineio_handshake(payload(limit + 1)));
+  EXPECT_TRUE(detail::parse_engineio_handshake(payload(limit + 1), limit + 1));
+  EXPECT_FALSE(detail::parse_engineio_handshake(payload(limit + 2), limit + 1));
 }
 
 TEST_F(EngineioClientFixture, ForwardsTransportErrors)

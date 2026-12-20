@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-#include "sioxx/parser.hpp"
+#include "sioxx/client_options.hpp"
 
 namespace sioxx
 {
@@ -20,6 +20,8 @@ namespace sioxx
 class json_parser final : public parser_base
 {
  public:
+  explicit json_parser(const resource_limits& limits = {}) : limits_(limits) {}
+
   void encode(const packet& packet, const frame_writer& write) const override;
   bool decode(const std::string& payload, bool is_binary, packet& out) override;
   std::string name() const override { return "json"; }
@@ -32,6 +34,7 @@ class json_parser final : public parser_base
     std::size_t remaining_bytes;
   };
 
+  const resource_limits limits_;
   std::optional<binary_assembly> pending_binary_packet_;
 };
 

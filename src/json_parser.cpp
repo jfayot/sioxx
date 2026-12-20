@@ -14,8 +14,6 @@ namespace sioxx
 {
 namespace
 {
-constexpr int max_binary_attachments = 64;
-constexpr std::size_t max_binary_packet_size = 8 * 1024 * 1024;
 
 void deconstruct_binary(json& value, std::vector<std::string>& attachments)
 {
@@ -227,12 +225,12 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
                                decoded.type == packet_type::binary_ack;
   if (has_attachments)
   {
-    if (payload.size() > max_binary_packet_size) return false;
+    if (payload.size() > limits_.max_binary_packet_bytes) return false;
     size_t dash = payload.find('-', i);
     if (dash == std::string::npos) return false;
     if (!parse_nonnegative_int(payload, i, dash, decoded.attachments) ||
         decoded.attachments == 0 ||
-        decoded.attachments > max_binary_attachments)
+        decoded.attachments > limits_.max_binary_attachments)
       return false;
     i = dash + 1;
   }
@@ -271,8 +269,9 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
 
   if (i < payload.size())
   {
-    decoded.data =
-      detail::parse_bounded_json(std::string_view(payload).substr(i));
+    decoded.data = detail::parse_bounded_json(
+      std::string_view(payload).substr(i), json::input_format_t::json,
+      limits_.max_decode_depth);
     if (decoded.data.is_discarded()) return false;
   }
 
@@ -281,7 +280,7 @@ bool json_parser::decode(const std::string& payload, bool is_binary,
     if (!has_valid_placeholders(decoded.data, decoded.attachments))
       return false;
     pending_binary_packet_ = binary_assembly{
-      std::move(decoded), {}, max_binary_packet_size - payload.size()};
+      std::move(decoded), {}, limits_.max_binary_packet_bytes - payload.size()};
     return false;
   }
 

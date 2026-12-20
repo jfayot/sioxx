@@ -17,12 +17,12 @@ namespace sioxx
 
 namespace
 {
-constexpr std::size_t max_websocket_message_size = 16 * 1024 * 1024;
 thread_local websocket_transport* active_websocket_transport = nullptr;
 }  // namespace
 
-websocket_transport::websocket_transport()
-    : owned_ioc_(std::make_unique<net::io_context>()),
+websocket_transport::websocket_transport(const resource_limits& limits)
+    : limits_(limits),
+      owned_ioc_(std::make_unique<net::io_context>()),
       ioc_(*owned_ioc_),
       strand_(net::make_strand(ioc_)),
       work_guard_(net::make_work_guard(ioc_)),
@@ -32,8 +32,10 @@ websocket_transport::websocket_transport()
   ssl_ctx_.set_default_verify_paths();
 }
 
-websocket_transport::websocket_transport(net::io_context& io_context)
-    : ioc_(io_context),
+websocket_transport::websocket_transport(net::io_context& io_context,
+                                         const resource_limits& limits)
+    : limits_(limits),
+      ioc_(io_context),
       strand_(net::make_strand(ioc_)),
       resolver_(strand_),
       ssl_ctx_(ssl::context::tlsv12_client)
@@ -151,7 +153,7 @@ void websocket_transport::start_plain()
 
       ws_plain_ =
         std::make_unique<websocket::stream<beast::tcp_stream>>(strand_);
-      ws_plain_->read_message_max(max_websocket_message_size);
+      ws_plain_->read_message_max(limits_.max_websocket_message_bytes);
       beast::get_lowest_layer(*ws_plain_)
         .expires_after(std::chrono::seconds(15));
       beast::get_lowest_layer(*ws_plain_)
@@ -202,7 +204,7 @@ void websocket_transport::start_tls()
       ws_tls_ = std::make_unique<
         websocket::stream<beast::ssl_stream<beast::tcp_stream>>>(strand_,
                                                                  ssl_ctx_);
-      ws_tls_->read_message_max(max_websocket_message_size);
+      ws_tls_->read_message_max(limits_.max_websocket_message_bytes);
 
       if (verify_tls_ && !detail::set_tls_server_identity(
                            ws_tls_->next_layer().native_handle(), url_.host))
@@ -244,6 +246,7 @@ void websocket_transport::establish_proxy_tunnel(
   proxy_request_.set(http::field::user_agent, "sioxx-client");
   if (!proxy_->authorization.empty())
     proxy_request_.set(http::field::proxy_authorization, proxy_->authorization);
+  proxy_response_.header_limit(limits_.max_http_response_header_bytes);
   proxy_response_.skip(true);
 
   auto& stream = url_.tls ? beast::get_lowest_layer(*ws_tls_)

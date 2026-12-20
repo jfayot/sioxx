@@ -9,7 +9,6 @@
 #include <boost/beast/core/tcp_stream.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/ssl.hpp>
-#include <cstdint>
 #include <stdexcept>
 #include <string_view>
 
@@ -27,8 +26,6 @@ using tcp = net::ip::tcp;
 
 namespace
 {
-constexpr std::uint64_t max_http_response_body_size = 8 * 1024 * 1024;
-constexpr std::size_t max_http_read_buffer_size = 64 * 1024;
 thread_local http_polling_transport* active_http_polling_transport = nullptr;
 
 class polling_worker_scope
@@ -62,7 +59,8 @@ void read_http_response(Stream& stream, beast::flat_buffer& buffer,
 
 void establish_proxy_tunnel(beast::tcp_stream& stream,
                             const url_parts& destination,
-                            const detail::proxy_config& proxy)
+                            const detail::proxy_config& proxy,
+                            const resource_limits& limits)
 {
   const auto destination_authority = detail::connect_authority(destination);
   http::request<http::empty_body> request{http::verb::connect,
@@ -73,8 +71,9 @@ void establish_proxy_tunnel(beast::tcp_stream& stream,
     request.set(http::field::proxy_authorization, proxy.authorization);
   http::write(stream, request);
 
-  beast::flat_buffer buffer{max_http_read_buffer_size};
+  beast::flat_buffer buffer{limits.max_polling_read_buffer_bytes};
   http::response_parser<http::empty_body> parser;
+  parser.header_limit(limits.max_http_response_header_bytes);
   parser.skip(true);
   read_http_response(stream, buffer, parser);
   if (parser.get().result_int() / 100 != 2)
@@ -93,6 +92,8 @@ struct http_polling_transport::async_request_operation
         resolver(*this->transport->strand_),
         ssl_context(ssl::context::tls_client),
         request(method, std::move(target), 11),
+        buffer(this->transport->limits_.max_polling_read_buffer_bytes),
+        proxy_buffer(this->transport->limits_.max_polling_read_buffer_bytes),
         handler(std::move(handler))
   {
     const auto& url = this->transport->url_;
@@ -107,7 +108,10 @@ struct http_polling_transport::async_request_operation
       request.set(key, value);
     request.body() = std::move(body);
     request.prepare_payload();
-    parser.body_limit(max_http_response_body_size);
+    const auto& limits = this->transport->limits_;
+    parser.body_limit(limits.max_polling_response_body_bytes);
+    parser.header_limit(limits.max_http_response_header_bytes);
+    proxy_parser.header_limit(limits.max_http_response_header_bytes);
   }
 
   void start()
@@ -288,21 +292,27 @@ struct http_polling_transport::async_request_operation
   tcp::resolver resolver;
   ssl::context ssl_context;
   http::request<http::string_body> request;
-  beast::flat_buffer buffer{max_http_read_buffer_size};
+  beast::flat_buffer buffer;
   http::response_parser<http::string_body> parser;
   std::unique_ptr<beast::tcp_stream> plain_stream;
   std::unique_ptr<beast::ssl_stream<beast::tcp_stream>> tls_stream;
   http::request<http::empty_body> proxy_request;
-  beast::flat_buffer proxy_buffer{max_http_read_buffer_size};
+  beast::flat_buffer proxy_buffer;
   http::response_parser<http::empty_body> proxy_parser;
   request_handler handler;
   bool finished{false};
 };
 
-http_polling_transport::http_polling_transport() = default;
+http_polling_transport::http_polling_transport(const resource_limits& limits)
+    : limits_(limits)
+{
+}
 
-http_polling_transport::http_polling_transport(net::io_context& io_context)
-    : io_context_(&io_context), strand_(net::make_strand(io_context))
+http_polling_transport::http_polling_transport(net::io_context& io_context,
+                                               const resource_limits& limits)
+    : limits_(limits),
+      io_context_(&io_context),
+      strand_(net::make_strand(io_context))
 {
 }
 
@@ -454,9 +464,10 @@ http_polling_transport::response http_polling_transport::request(
   for (const auto& [key, value] : extra_headers_) req.set(key, value);
   req.body() = body;
   req.prepare_payload();
-  beast::flat_buffer buffer{max_http_read_buffer_size};
+  beast::flat_buffer buffer{limits_.max_polling_read_buffer_bytes};
   http::response_parser<http::string_body> parser;
-  parser.body_limit(max_http_response_body_size);
+  parser.body_limit(limits_.max_polling_response_body_bytes);
+  parser.header_limit(limits_.max_http_response_header_bytes);
 
   if (!url_.tls)
   {
@@ -482,7 +493,8 @@ http_polling_transport::response http_polling_transport::request(
       throw std::runtime_error("unable to set TLS server name");
     beast::get_lowest_layer(stream).connect(endpoints);
     if (proxy_)
-      establish_proxy_tunnel(beast::get_lowest_layer(stream), url_, *proxy_);
+      establish_proxy_tunnel(beast::get_lowest_layer(stream), url_, *proxy_,
+                             limits_);
     stream.handshake(ssl::stream_base::client);
     http::write(stream, req);
     read_http_response(stream, buffer, parser);
@@ -590,7 +602,8 @@ void http_polling_transport::deliver(const std::string& body)
     if (packet.empty() || closing_) return;
     if (packet[0] == '0')
     {
-      auto handshake = detail::parse_engineio_handshake(packet.substr(1));
+      auto handshake = detail::parse_engineio_handshake(
+        packet.substr(1), limits_.max_decode_depth);
       if (!handshake) return fail("invalid Engine.IO handshake");
       std::lock_guard<std::mutex> lock(mutex_);
       sid_ = std::move(handshake->sid);

@@ -1216,9 +1216,9 @@ TEST(E2E, ConnectsWithHttpPollingOverTls)
 namespace
 {
 
-void expect_websocket_receive_limit(const std::string& url)
+void expect_websocket_receive_limit(const std::string& url,
+                                    std::size_t limit = 16 * 1024 * 1024)
 {
-  constexpr std::size_t limit = 16 * 1024 * 1024;
   constexpr std::string_view empty_probe =
     R"(42/e2e,["websocket_limit_probe",""])";
   auto connected = std::make_shared<completion_signal>();
@@ -1227,8 +1227,9 @@ void expect_websocket_receive_limit(const std::string& url)
   std::vector<std::size_t> received_sizes;
 
   sioxx::client_options options;
-  options.reconnect_attempts = 0;
+  options.limits.max_websocket_message_bytes = limit;
   sioxx::client client(options);
+  options.limits.max_websocket_message_bytes = 16 * 1024 * 1024;
   auto socket = client.socket("/e2e");
   configure_failure_reporting(client, error);
   client.set_close_listener([closed](const std::string&) { closed->set(); });
@@ -1244,7 +1245,7 @@ void expect_websocket_receive_limit(const std::string& url)
   client.connect(url);
 
   ASSERT_TRUE(connected->wait_for(5s)) << error->value();
-  socket->emit("request_websocket_limit_probe");
+  socket->emit("request_websocket_limit_probe", sioxx::make_args(limit));
   ASSERT_TRUE(closed->wait_for(10s)) << error->value();
   EXPECT_FALSE(client.opened());
   client.sync_close();
@@ -1324,6 +1325,39 @@ TEST(E2E, EnforcesWebsocketReceiveLimit)
 TEST(E2E, EnforcesSecureWebsocketReceiveLimit)
 {
   expect_websocket_receive_limit(server_url("SIOXX_E2E_TLS_HOSTNAME_URL"));
+}
+
+TEST(E2E, EnforcesConfiguredWebsocketReceiveLimit)
+{
+  expect_websocket_receive_limit(server_url(), 512);
+  expect_websocket_receive_limit(server_url("SIOXX_E2E_TLS_HOSTNAME_URL"), 512);
+}
+
+TEST(E2E, AppliesConfiguredHeaderBudgetToProxyConnectResponses)
+{
+  for (const bool polling : {false, true})
+  {
+    SCOPED_TRACE(polling ? "polling" : "WebSocket");
+    sioxx::client_options options;
+    options.force_http_polling = polling;
+    options.proxy = sioxx::proxy_options{server_url("SIOXX_E2E_PROXY_URL"),
+                                         "sioxx", "proxy-password"};
+    options.limits.max_http_response_header_bytes = 24;
+    auto limited = std::make_shared<completion_signal>();
+    sioxx::client client(options);
+    client.set_error_listener(
+      [polling, limited](const std::string& message)
+      {
+        const auto prefix = polling ? "polling transport: " : "proxy read: ";
+        if (message.find(prefix) == 0 &&
+            message.find("header limit") != std::string::npos)
+          limited->set();
+      });
+    client.connect(server_url("SIOXX_E2E_TLS_HOSTNAME_URL"));
+    EXPECT_TRUE(limited->wait_for(5s));
+    EXPECT_FALSE(client.opened());
+    client.sync_close();
+  }
 }
 
 TEST(E2E, RejectsTlsCertificateForWrongHostname)
@@ -1471,6 +1505,27 @@ TEST(E2E, CloseDuringFallbackNotificationPreventsPollingConnection)
   client.sync_close();
 }
 
+TEST(E2E, PollingFallbackUsesConfiguredBodyLimit)
+{
+  auto polling_error = std::make_shared<completion_signal>();
+  boost::asio::io_context io_context;
+  sioxx::client_options options;
+  options.limits.max_polling_response_body_bytes = 1;
+  sioxx::client client(io_context, options);
+  client.set_error_listener(
+    [polling_error](const std::string& message)
+    {
+      if (message.find("body limit") != std::string::npos) polling_error->set();
+    });
+  client.connect(server_url("SIOXX_E2E_POLLING_ONLY_URL"));
+  auto worker = std::async(std::launch::async, [&] { io_context.run(); });
+  const bool limited = polling_error->wait_for(5s);
+  EXPECT_FALSE(client.opened());
+  client.sync_close();
+  worker.get();
+  EXPECT_TRUE(limited);
+}
+
 TEST(E2E, ReconnectsAfterUnexpectedWebsocketClose)
 {
   sioxx::client_options options;
@@ -1478,9 +1533,11 @@ TEST(E2E, ReconnectsAfterUnexpectedWebsocketClose)
   options.reconnect_delay = 100ms;
   options.reconnect_delay_max = 100ms;
   options.reconnect_randomization_factor = 0.0;
+  options.limits.max_websocket_message_bytes = 512;
 
   auto connections = std::make_shared<event_counter>();
   auto opened_at_close = std::make_shared<async_value<bool>>();
+  auto closes = std::make_shared<event_counter>();
   auto initial_transport = std::make_shared<async_value<sioxx::message>>();
   auto reconnected_transport = std::make_shared<async_value<sioxx::message>>();
   auto acknowledgement = std::make_shared<async_value<sioxx::message>>();
@@ -1492,8 +1549,12 @@ TEST(E2E, ReconnectsAfterUnexpectedWebsocketClose)
   auto socket = client.socket("/e2e");
 
   configure_failure_reporting(client, error);
-  client.set_close_listener([&client, opened_at_close](const std::string&)
-                            { opened_at_close->set(client.opened()); });
+  client.set_close_listener(
+    [&client, opened_at_close, closes](const std::string&)
+    {
+      opened_at_close->set(client.opened());
+      closes->increment();
+    });
   client.set_reconnect_listener(
     [reconnect_scheduled](unsigned attempt, unsigned delay)
     { reconnect_scheduled->set({attempt, delay}); });
@@ -1545,6 +1606,8 @@ TEST(E2E, ReconnectsAfterUnexpectedWebsocketClose)
             sioxx::json::array(
               {{{"received", sioxx::json::array({"after-reconnect"})}}}));
 
+  socket->emit("request_websocket_limit_probe", sioxx::make_args(512));
+  EXPECT_TRUE(closes->wait_for(2, 5s));
   client.close();
 }
 

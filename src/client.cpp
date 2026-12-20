@@ -26,8 +26,9 @@ template <typename Transport>
 std::shared_ptr<transport_base> make_configured_transport(
   const client_options& options, boost::asio::io_context* io_context)
 {
-  auto transport = io_context ? std::make_shared<Transport>(*io_context)
-                              : std::make_shared<Transport>();
+  auto transport = io_context
+                     ? std::make_shared<Transport>(*io_context, options.limits)
+                     : std::make_shared<Transport>(options.limits);
   transport->set_verify_tls(options.verify_tls);
   if (!options.extra_headers.empty())
     transport->set_extra_headers(options.extra_headers);
@@ -56,6 +57,17 @@ client_impl::client_impl(client_options&& options,
                          boost::asio::io_context* io_context)
     : options_(std::move(options)), io_context_(io_context)
 {
+  const auto& limits = options_.limits;
+  if (limits.max_websocket_message_bytes == 0 ||
+      limits.max_polling_response_body_bytes == 0 ||
+      limits.max_http_response_header_bytes == 0 ||
+      limits.max_polling_read_buffer_bytes == 0 ||
+      limits.max_binary_packet_bytes == 0 || limits.max_binary_attachments <= 0)
+    throw std::invalid_argument("sioxx: receive limits must be positive");
+  if (limits.max_decode_depth == 0 || limits.max_decode_depth > 512)
+    throw std::invalid_argument(
+      "sioxx: max_decode_depth must be 1 through 512");
+
   if (options_.parser_factory)
   {
     parser_ = options_.parser_factory();
@@ -65,11 +77,11 @@ client_impl::client_impl(client_options&& options,
   }
   else if (options_.parser == parser_kind::msgpack)
   {
-    parser_ = std::make_unique<msgpack_parser>();
+    parser_ = std::make_unique<msgpack_parser>(limits.max_decode_depth);
   }
   else
   {
-    parser_ = std::make_unique<json_parser>();
+    parser_ = std::make_unique<json_parser>(limits);
   }
 }
 
@@ -95,7 +107,8 @@ void client_impl::connect(const std::string& uri)
 
 std::shared_ptr<engineio_client> client_impl::ensure_engineio()
 {
-  auto engineio = std::make_shared<engineio_client>();
+  auto engineio =
+    std::make_shared<engineio_client>(options_.limits.max_decode_depth);
   if (using_polling_.load())
     engineio->set_transport(
       make_configured_transport<http_polling_transport>(options_, io_context_));

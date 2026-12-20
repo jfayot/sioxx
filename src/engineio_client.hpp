@@ -9,12 +9,14 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 
+#include "sioxx/client_options.hpp"
 #include "transport.hpp"
 
 namespace sioxx
@@ -34,7 +36,8 @@ class engineio_client : public std::enable_shared_from_this<engineio_client>
   using close_handler = std::function<void(const std::string& reason)>;
   using error_handler = std::function<void(const std::string& message)>;
 
-  engineio_client();
+  explicit engineio_client(
+    std::size_t max_decode_depth = resource_limits{}.max_decode_depth);
   ~engineio_client();
 
   void set_transport(std::shared_ptr<transport_base> transport);
@@ -67,6 +70,7 @@ class engineio_client : public std::enable_shared_from_this<engineio_client>
   void request_heartbeat_stop();
   void stop_heartbeat_timer();
 
+  const std::size_t max_decode_depth_;
   std::shared_ptr<transport_base> transport_;
   frame_handler on_frame_;
   open_handler on_open_;

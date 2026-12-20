@@ -5,7 +5,10 @@
 namespace sioxx
 {
 
-engineio_client::engineio_client() = default;
+engineio_client::engineio_client(std::size_t max_decode_depth)
+    : max_decode_depth_(max_decode_depth)
+{
+}
 
 engineio_client::~engineio_client()
 {
@@ -160,7 +163,7 @@ void engineio_client::handle_transport_message(const std::string& payload,
 
 void engineio_client::handle_open_packet(const std::string& payload)
 {
-  auto handshake = detail::parse_engineio_handshake(payload);
+  auto handshake = detail::parse_engineio_handshake(payload, max_decode_depth_);
   if (!handshake)
   {
     if (on_error_) on_error_("invalid Engine.IO handshake");

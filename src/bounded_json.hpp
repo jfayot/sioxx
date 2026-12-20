@@ -2,6 +2,7 @@
 #define SIOXX_SRC_BOUNDED_JSON_HPP
 
 #include <cstddef>
+#include <sioxx/client_options.hpp>
 #include <sioxx/message.hpp>
 #include <string_view>
 #include <utility>
@@ -10,8 +11,6 @@
 namespace sioxx::detail
 {
 
-inline constexpr std::size_t max_json_depth = 128;
-
 struct abort_bounded_json_parse
 {
 };
@@ -19,8 +18,9 @@ struct abort_bounded_json_parse
 class bounded_json_dom final : public json::json_sax_t
 {
  public:
-  bounded_json_dom(json& root, json::input_format_t format)
-      : root_(root), format_(format)
+  bounded_json_dom(json& root, json::input_format_t format,
+                   std::size_t max_depth)
+      : root_(root), format_(format), max_depth_(max_depth)
   {
   }
 
@@ -82,7 +82,7 @@ class bounded_json_dom final : public json::json_sax_t
 
   bool start_container(json::value_t type)
   {
-    if (containers_.size() == max_json_depth) return false;
+    if (containers_.size() == max_depth_) return false;
     containers_.push_back(&append(json(type)));
     return true;
   }
@@ -95,16 +95,18 @@ class bounded_json_dom final : public json::json_sax_t
 
   json& root_;
   json::input_format_t format_;
+  std::size_t max_depth_;
   std::vector<json*> containers_;
   json* member_{nullptr};
 };
 
 inline json parse_bounded_json(
   std::string_view payload,
-  json::input_format_t format = json::input_format_t::json)
+  json::input_format_t format = json::input_format_t::json,
+  std::size_t max_depth = resource_limits{}.max_decode_depth)
 {
   json result;
-  bounded_json_dom decoder(result, format);
+  bounded_json_dom decoder(result, format, max_depth);
   try
   {
     if (json::sax_parse(payload.begin(), payload.end(), &decoder, format))

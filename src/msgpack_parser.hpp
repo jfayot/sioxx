@@ -1,6 +1,6 @@
 #ifndef SIOXX_SRC_MSGPACK_PARSER_HPP
 #define SIOXX_SRC_MSGPACK_PARSER_HPP
-#include "sioxx/parser.hpp"
+#include "sioxx/client_options.hpp"
 
 namespace sioxx
 {
@@ -16,9 +16,18 @@ namespace sioxx
 class msgpack_parser final : public parser_base
 {
  public:
+  explicit msgpack_parser(
+    std::size_t max_decode_depth = resource_limits{}.max_decode_depth)
+      : max_decode_depth_(max_decode_depth)
+  {
+  }
+
   void encode(const packet& packet, const frame_writer& write) const override;
   bool decode(const std::string& payload, bool is_binary, packet& out) override;
   std::string name() const override { return "msgpack"; }
+
+ private:
+  const std::size_t max_decode_depth_;
 };
 
 }  // namespace sioxx

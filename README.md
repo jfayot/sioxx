@@ -546,27 +546,32 @@ For example, an installed v1.1 package satisfies
 `find_package(sioxx 1.0 CONFIG REQUIRED)`.
 
 Rebuild and relink applications and libraries that use sioxx when upgrading
-the shared library. `sioxx::message` exposes `nlohmann::json`, so use the same
+the shared library. `client_options::limits` extends the public options
+aggregate. Structured bindings of `client_options` must include the new
+member. `sioxx::message` exposes `nlohmann::json`, so use the same
 JSON version and ABI-affecting settings as the library. Starting at v1.0,
 shared libraries use the full release version as `SOVERSION` on platforms
 that support versioned shared-library names.
 
 ## Known limitations
 
-- WS and WSS connections close if an incoming WebSocket message exceeds
-  16 MiB, including when the message arrives in fragments.
+- WS and WSS connections close if an incoming WebSocket message exceeds the
+  receive limit of 16 MiB by default, including when the message arrives in
+  fragments.
 - Reconnection uses capped exponential backoff with symmetric jitter. Configure
   it with `reconnect_attempts`, `reconnect_delay`, `reconnect_delay_max`, and
   `reconnect_randomization_factor`.
 - HTTP long-polling is used automatically only when the initial WebSocket
   connection fails. It is intentionally not upgraded back to WebSocket, and
   it opens a fresh HTTP connection for each poll/write. Polling response bodies
-  are limited to 8 MiB, and packets within each response are delivered in order.
+  are limited to 8 MiB by default, and packets within each response are
+  delivered in order.
 - Proxy connections support HTTP proxies. HTTPS proxy endpoints and proxy
   authentication schemes other than Basic are not currently supported.
 
-See the [resource-limit review](docs/resource_limits.rst) for decoder and HTTP
-framing limits and operational boundaries. Receive-size limits do not bound
+Set `client_options::limits` to configure the transport and built-in decoder
+limits for a client. See the [resource limits](docs/resource_limits.rst) for
+defaults and an example. Receive-size limits do not bound
 total process memory, traffic rates, or outgoing queues. Polling requests have
 no request deadline; a stalled peer can delay `sync_close()` with library-owned
 I/O.

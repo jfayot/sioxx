@@ -279,6 +279,15 @@ TEST(JsonParser, EnforcesBinaryAttachmentCountAndRecovers)
   ASSERT_TRUE(parser.decode(accepted.back().payload, true, decoded));
   EXPECT_EQ(decoded.attachments, 64);
   EXPECT_EQ(decoded.data, event.data);
+
+  resource_limits limits;
+  limits.max_binary_attachments = 65;
+  json_parser raised(limits);
+  EXPECT_FALSE(raised.decode(oversized.front().payload, false, decoded));
+  for (size_t i = 1; i + 1 < oversized.size(); ++i)
+    EXPECT_FALSE(raised.decode(oversized[i].payload, true, decoded));
+  ASSERT_TRUE(raised.decode(oversized.back().payload, true, decoded));
+  EXPECT_EQ(decoded.attachments, 65);
 }
 
 TEST(JsonParser, EnforcesCombinedBinaryPacketSizeAndRecovers)
@@ -305,6 +314,16 @@ TEST(JsonParser, EnforcesCombinedBinaryPacketSizeAndRecovers)
   ASSERT_TRUE(decoded.data[1].is_binary());
   EXPECT_EQ(decoded.data[0].get_binary().size(), first.size());
   EXPECT_EQ(decoded.data[1].get_binary().size(), second.size());
+
+  resource_limits limits;
+  limits.max_binary_packet_bytes = header.size() + 2;
+  json_parser lowered(limits);
+  EXPECT_FALSE(lowered.decode(header, false, decoded));
+  EXPECT_FALSE(lowered.decode("a", true, decoded));
+  EXPECT_FALSE(lowered.decode("bb", true, decoded));
+  EXPECT_FALSE(lowered.decode(header, false, decoded));
+  EXPECT_FALSE(lowered.decode("a", true, decoded));
+  EXPECT_TRUE(lowered.decode("b", true, decoded));
 }
 
 TEST(JsonParser, RejectsOversizedBinaryHeaderAndRecovers)
@@ -337,6 +356,12 @@ TEST(JsonParser, EnforcesTextPacketNestingLimit)
   EXPECT_FALSE(parser.decode(event(limit + 1), false, decoded));
   ASSERT_TRUE(parser.decode(R"(2["next"])", false, decoded));
   EXPECT_EQ(decoded.data, json::array({"next"}));
+
+  resource_limits limits;
+  limits.max_decode_depth = 512;
+  json_parser raised(limits);
+  EXPECT_TRUE(raised.decode(event(512), false, decoded));
+  EXPECT_FALSE(raised.decode(event(513), false, decoded));
 }
 
 TEST(JsonParser, RejectsOverDepthBinaryHeaderAndRecovers)

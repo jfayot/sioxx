@@ -16,6 +16,7 @@
 #include <thread>
 
 #include "proxy.hpp"
+#include "sioxx/client_options.hpp"
 #include "transport.hpp"
 #include "url_parse.hpp"
 
@@ -37,8 +38,9 @@ class websocket_transport final
       public std::enable_shared_from_this<websocket_transport>
 {
  public:
-  websocket_transport();
-  explicit websocket_transport(net::io_context& io_context);
+  explicit websocket_transport(const resource_limits& limits = {});
+  explicit websocket_transport(net::io_context& io_context,
+                               const resource_limits& limits = {});
   ~websocket_transport() override;
 
   void connect(const std::string& url) override;
@@ -74,6 +76,7 @@ class websocket_transport final
   void start_plain();
   void start_tls();
 
+  const resource_limits limits_;
   std::unique_ptr<net::io_context> owned_ioc_;
   net::io_context& ioc_;
   net::strand<net::io_context::executor_type> strand_;

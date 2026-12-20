@@ -125,11 +125,12 @@ e2e.on("connection", (socket) => {
     acknowledgement(socket.conn.transport.name);
   });
 
-  socket.on("request_websocket_limit_probe", () => {
+  socket.on("request_websocket_limit_probe", (limit = 16 * 1024 * 1024) => {
     const transport = socket.conn.transport;
     if (transport.name !== "websocket") return;
 
-    const limit = 16 * 1024 * 1024;
+    if (!Number.isInteger(limit) || limit < 128 || limit > 16 * 1024 * 1024)
+      return;
     const prefix = `42${socket.nsp.name},["websocket_limit_probe","`;
     const suffix = '"]';
     const body = prefix + "x".repeat(limit - prefix.length - suffix.length);

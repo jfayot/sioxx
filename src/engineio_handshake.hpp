@@ -33,9 +33,11 @@ inline bool read_handshake_duration(const json& handshake, const char* field,
 }
 
 inline std::optional<engineio_handshake> parse_engineio_handshake(
-  std::string_view payload)
+  std::string_view payload,
+  std::size_t max_depth = resource_limits{}.max_decode_depth)
 {
-  const auto handshake = parse_bounded_json(payload);
+  const auto handshake =
+    parse_bounded_json(payload, json::input_format_t::json, max_depth);
   if (!handshake.is_object()) return std::nullopt;
 
   const auto sid = handshake.find("sid");

@@ -25,8 +25,8 @@ bool msgpack_parser::decode(const std::string& payload, bool is_binary,
   if (!is_binary) return false;
   try
   {
-    const auto obj =
-      detail::parse_bounded_json(payload, json::input_format_t::msgpack);
+    const auto obj = detail::parse_bounded_json(
+      payload, json::input_format_t::msgpack, max_decode_depth_);
     if (obj.is_discarded()) return false;
     out.type = static_cast<packet_type>(obj.value("type", 0));
     out.nsp = obj.value("nsp", std::string("/"));

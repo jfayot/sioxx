@@ -31,7 +31,8 @@ Coroutine interfaces, outgoing catch-all listeners, and richer connection and
 transport diagnostics are deferred to later releases.
 
 Invalid options can throw synchronously. Client construction throws
-``std::invalid_argument`` if a custom parser factory returns null.
+``std::invalid_argument`` if a resource limit is invalid or a custom parser
+factory returns null.
 ``client::connect()`` throws ``std::invalid_argument`` for a reserved
 Engine.IO query key or an invalid proxy URI.
 
@@ -50,6 +51,10 @@ Engine.IO query key or an invalid proxy URI.
    :project: sioxx
 
 .. doxygenstruct:: sioxx::proxy_options
+   :project: sioxx
+   :members:
+
+.. doxygenstruct:: sioxx::resource_limits
    :project: sioxx
    :members:
 
